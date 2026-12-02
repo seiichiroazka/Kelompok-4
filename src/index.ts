@@ -257,19 +257,28 @@ async function tambahData(): Promise<void> {
 function lihatSemua(): void {
     console.log("\n--- DAFTAR SELURUH PELANGGAN ---");
 
-    // Pesan khusus jika data kosong
+    // Kasus tepi: data masih kosong
     if (dataPelanggan.length === 0) {
         console.log("Data pelanggan masih kosong.");
         return;
     }
 
-    // Menampilkan data satu per satu dengan for biasa
+    // Header tabel agar rapi di terminal
+    console.log("No".padEnd(3) + "| " + "ID".padEnd(8) + "| " + "Nama".padEnd(15) +
+        "| " + "Bulan".padEnd(10) + "| " + "Paket".padEnd(9) + "| Status");
+    console.log("-".repeat(65));
+
+    // Perulangan for dari indeks 0 sampai data terakhir
     for (let i = 0; i < dataPelanggan.length; i++) {
         const p = dataPelanggan[i];
-        if (p === undefined) continue;
-        console.log((i + 1) + ". " + p.id + " | " + p.nama.padEnd(14) + " | " +
-            p.bulan.padEnd(9) + " | " + p.paket.nama.padEnd(8) + " | " + p.status);
+        if (p === undefined) continue; // lewati jika tidak ada data
+
+        console.log(String(i + 1).padEnd(3) + "| " + p.id.padEnd(8) + "| " +
+            p.nama.padEnd(15) + "| " + p.bulan.padEnd(10) + "| " +
+            p.paket.nama.padEnd(9) + "| " + p.status);
     }
+
+    console.log("-".repeat(65));
     console.log("Total pelanggan:", dataPelanggan.length);
 }
 
