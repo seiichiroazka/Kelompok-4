@@ -132,6 +132,21 @@ function cariById(id: string): Pelanggan | undefined {
     return dataPelanggan.find((p) => p.id.toLowerCase() === id.toLowerCase());
 }
 
+// Fungsi membaca ID unik: boleh diketik sendiri, kosongkan untuk ID otomatis
+async function bacaIdUnik(): Promise<string> {
+    let id: string = (await tanya("ID pelanggan (Enter = otomatis): ")).trim();
+    // Ulangi selama ID yang diketik sudah dipakai pelanggan lain
+    while (id !== "" && cariById(id) !== undefined) {
+        console.log("ID " + id + " sudah dipakai! Gunakan ID lain.");
+        id = (await tanya("ID pelanggan (Enter = otomatis): ")).trim();
+    }
+    // Jika dikosongkan, buat ID otomatis
+    if (id === "") {
+        id = buatId();
+    }
+    return id;
+}
+
 // Fungsi untuk menampilkan daftar paket (void, tanpa parameter)
 function tampilkanPaket(): void {
     console.log("\n========== DAFTAR PAKET WIFI ==========");
@@ -184,6 +199,9 @@ function tampilkanMenu(): void {
 async function tambahData(): Promise<void> {
     console.log("\n--- TAMBAH PELANGGAN ---");
 
+    // Memasukkan ID pelanggan
+    const id = await bacaIdUnik();
+
     // Memasukkan data pelanggan (validasi: tidak boleh kosong)
     const nama = await bacaTeks("Nama pelanggan: ");
     const bulan = await bacaTeks("Bulan pembayaran: ");
@@ -217,7 +235,7 @@ async function tambahData(): Promise<void> {
 
     // Menyimpan data baru ke array dengan push
     const pelangganBaru: Pelanggan = {
-        id: buatId(),
+       id: id,
         nama: nama,
         bulan: bulan,
         perangkat: perangkat,
