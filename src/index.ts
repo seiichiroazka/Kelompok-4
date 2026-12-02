@@ -129,7 +129,7 @@ async function bacaAngka(pesan: string, minimal: number): Promise<number> {
 
 // Fungsi untuk mencari pelanggan berdasarkan ID (find)
 function cariById(id: string): Pelanggan | undefined {
-    return dataPelanggan.find((p) => p.id.toLowerCase() === id.toLowerCase());
+    return dataPelanggan.find((p) => p.id.toLowerCase() === id.trim().toLowerCase());
 }
 
 // Fungsi membaca ID unik: boleh diketik sendiri, kosongkan untuk ID otomatis
@@ -160,36 +160,21 @@ function tampilkanPaket(): void {
 // Fungsi untuk menampilkan detail satu pelanggan (void, dengan parameter)
 function tampilkanDetail(p: Pelanggan): void {
     console.log("--------------------------------------");
-    console.log("ID Pelanggan    :", p.id);
-    console.log("Nama Pelanggan  :", p.nama);
-    console.log("Bulan           :", p.bulan);
-    console.log("Paket           :", p.paket.nama, "(" + p.paket.kecepatan + " Mbps)");
-    console.log("Jumlah Perangkat:", p.perangkat);
-    console.log("Harga Paket     :", rupiah(p.paket.harga));
-    console.log("Status          :", p.status);
-    // Denda dan total hanya relevan jika sudah lunas
+    console.log("ID Pelanggan     :", p.id);
+    console.log("Nama Pelanggan   :", p.nama);
+    console.log("Bulan            :", p.bulan);
+    console.log("Paket            :", p.paket.nama, "(" + p.paket.kecepatan + " Mbps)");
+    console.log("Jumlah Perangkat :", p.perangkat);
+    console.log("Harga Paket      :", rupiah(p.paket.harga));
+    console.log("Status           :", p.status);
+
+    // Denda, total, dan metode hanya ditampilkan jika sudah lunas
     if (p.status === "Lunas") {
-        console.log("Denda           :", rupiah(p.denda));
-        console.log("Total Dibayar   :", rupiah(p.total));
-        console.log("Metode Bayar    :", p.metode);
+        console.log("Denda            :", rupiah(p.denda));
+        console.log("Total Dibayar    :", rupiah(p.total));
+        console.log("Metode Bayar     :", p.metode);
     }
     console.log("--------------------------------------");
-}
-
-// Fungsi untuk menampilkan menu utama (void, tanpa parameter)
-function tampilkanMenu(): void {
-    console.log("\n======================================");
-    console.log("          JOELENT NETWORK");
-    console.log("      PEMBAYARAN TAGIHAN WIFI");
-    console.log("======================================");
-    console.log("1. Tambah Pelanggan (Create)");
-    console.log("2. Lihat Semua Pelanggan (Read)");
-    console.log("3. Lihat Detail berdasarkan ID (Read)");
-    console.log("4. Ubah Data Pelanggan (Update)");
-    console.log("5. Hapus Pelanggan (Delete)");
-    console.log("6. Cari Pelanggan (Search)");
-    console.log("7. Bayar Tagihan");
-    console.log("0. Keluar");
 }
 
 // ============================================================
@@ -285,15 +270,24 @@ function lihatSemua(): void {
 // Menampilkan detail satu pelanggan berdasarkan ID
 async function lihatDetail(): Promise<void> {
     console.log("\n--- DETAIL PELANGGAN ---");
+
+    // Kasus tepi: data masih kosong
+    if (dataPelanggan.length === 0) {
+        console.log("Data pelanggan masih kosong.");
+        return;
+    }
+
+    // bacaTeks() mengulang input jika kosong
     const id = await bacaTeks("Masukkan ID pelanggan: ");
     const p = cariById(id);
 
-    // Pesan jika ID tidak ditemukan
+    // Kasus tepi: ID tidak ditemukan
     if (p === undefined) {
         console.log("ID pelanggan tidak ditemukan!");
-    } else {
-        tampilkanDetail(p);
+        return;
     }
+
+    tampilkanDetail(p);
 }
 
 // ============================================================
@@ -556,6 +550,19 @@ async function bayarTagihan(): Promise<void> {
 // ============================================================
 // BAGIAN 9: MENU UTAMA
 // ============================================================
+
+function tampilkanMenu(): void {
+    console.log("\n========== MENU UTAMA ==========");
+    console.log("1. Tambah pelanggan");
+    console.log("2. Lihat semua pelanggan");
+    console.log("3. Lihat detail pelanggan");
+    console.log("4. Ubah data pelanggan");
+    console.log("5. Hapus pelanggan");
+    console.log("6. Cari pelanggan");
+    console.log("7. Bayar tagihan");
+    console.log("0. Keluar");
+    console.log("================================");
+}
 
 async function main(): Promise<void> {
     let keluar: boolean = false; // penanda untuk menghentikan perulangan menu
