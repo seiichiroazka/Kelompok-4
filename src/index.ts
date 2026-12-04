@@ -426,32 +426,60 @@ async function ubahData(): Promise<void> {
 }
 
 // ============================================================
-// BAGIAN 6: FITUR DELETE
+// BAGIAN 6: FITUR DELETE (PROGRESS 5)
 // ============================================================
+
+// Membaca konfirmasi Y/N, diulang sampai jawaban valid (true = Y, false = N)
+async function bacaYN(pesan: string): Promise<boolean> {
+    let jawab: string = (await tanya(pesan)).trim().toUpperCase();
+    while (jawab !== "Y" && jawab !== "N") {
+        console.log("Masukkan Y atau N saja!");
+        jawab = (await tanya(pesan)).trim().toUpperCase();
+    }
+    return jawab === "Y";
+}
 
 async function hapusData(): Promise<void> {
     console.log("\n--- HAPUS PELANGGAN ---");
 
-    // Pesan jika data kosong
+    // Kasus tepi: data masih kosong
     if (dataPelanggan.length === 0) {
-        console.log("Data pelanggan masih kosong.");
+        console.log("Data pelanggan masih kosong, tidak ada yang bisa dihapus.");
         return;
     }
 
+    // Mencari posisi data berdasarkan ID
     const id = await bacaTeks("Masukkan ID pelanggan: ");
     const index = dataPelanggan.findIndex((p) => p.id.toLowerCase() === id.toLowerCase());
 
-    // Pesan jika ID tidak ditemukan
+    // Kasus tepi: ID tidak ditemukan
     if (index === -1) {
-        console.log("ID pelanggan tidak ditemukan!");
+        console.log("ID pelanggan " + id + " tidak ditemukan! Tidak ada data yang dihapus.");
         return;
     }
 
+    const p = dataPelanggan[index];
+    if (p === undefined) return; // pengaman tambahan
+
+    // Menampilkan data yang akan dihapus
+    console.log("Data yang akan dihapus:");
+    tampilkanDetail(p);
+    if (p.status === "Belum Lunas") {
+        console.log("PERINGATAN: tagihan pelanggan ini belum lunas!");
+    }
+
     // Konfirmasi (Y/N) sebelum menghapus
-    const yakin = (await tanya("Yakin hapus " + dataPelanggan[index]!.nama + "? (Y/N): ")).toUpperCase();
-    if (yakin === "Y") {
-        dataPelanggan.splice(index, 1); // menghapus data dari array
-        console.log("Data berhasil dihapus.");
+    const yakin: boolean = await bacaYN("Yakin hapus " + p.nama + "? (Y/N): ");
+    if (yakin) {
+        dataPelanggan.splice(index, 1); // menghapus data dari array (array tetap konsisten)
+        console.log("Data " + p.id + " (" + p.nama + ") berhasil dihapus.");
+
+        // Menampilkan kondisi data setelah penghapusan (filter untuk menghitung belum lunas)
+        const belumLunas = dataPelanggan.filter((x) => x.status === "Belum Lunas");
+        console.log("Sisa pelanggan:", dataPelanggan.length, "| Belum lunas:", belumLunas.length);
+        if (dataPelanggan.length === 0) {
+            console.log("Seluruh data pelanggan sudah terhapus.");
+        }
     } else {
         console.log("Penghapusan dibatalkan.");
     }
