@@ -291,17 +291,36 @@ async function lihatDetail(): Promise<void> {
 }
 
 // ============================================================
-// BAGIAN 5: FITUR UPDATE
+// BAGIAN 5: FITUR UPDATE (PROGRESS 5)
 // ============================================================
+
+// Daftar nama bulan yang valid (untuk validasi input bulan baru)
+const DAFTAR_BULAN: string[] = [
+    "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+    "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+];
+
+// Mencari nama bulan resmi dari input (tidak sensitif huruf besar/kecil)
+function cariBulan(teks: string): string | undefined {
+    return DAFTAR_BULAN.find((b) => b.toLowerCase() === teks.trim().toLowerCase());
+}
 
 async function ubahData(): Promise<void> {
     console.log("\n--- UBAH DATA PELANGGAN ---");
+
+    // Kasus tepi: data masih kosong
+    if (dataPelanggan.length === 0) {
+        console.log("Data pelanggan masih kosong.");
+        return;
+    }
+
+    // Mencari data berdasarkan ID
     const id = await bacaTeks("Masukkan ID pelanggan: ");
     const p = cariById(id);
 
-    // Pesan jika ID tidak ditemukan
+    // Kasus tepi: ID tidak ditemukan
     if (p === undefined) {
-        console.log("ID pelanggan tidak ditemukan!");
+        console.log("ID pelanggan tidak ditemukan! Tidak ada data yang diubah.");
         return;
     }
 
@@ -310,52 +329,100 @@ async function ubahData(): Promise<void> {
     tampilkanDetail(p);
     console.log("(Tekan Enter untuk melewati kolom yang tidak ingin diubah)");
 
-    // Mengubah nama (kosong = tidak diubah)
-    const namaBaru = (await tanya("Nama baru [" + p.nama + "]: ")).trim();
+    // Menyimpan nilai lama untuk ringkasan perubahan
+    const namaLama: string = p.nama;
+    const bulanLama: string = p.bulan;
+    const paketLama: Paket = p.paket;
+    const perangkatLama: number = p.perangkat;
+
+    // 1) Nama: kosong = dilewati, jika diisi minimal 3 karakter dan bukan angka saja
+    let namaBaru: string = (await tanya("Nama baru [" + p.nama + "]: ")).trim();
+    while (namaBaru !== "" && (namaBaru.length < 3 || !isNaN(Number(namaBaru)))) {
+        console.log("Nama minimal 3 karakter dan tidak boleh berupa angka saja!");
+        namaBaru = (await tanya("Nama baru [" + p.nama + "]: ")).trim();
+    }
     if (namaBaru !== "") {
         p.nama = namaBaru;
     }
 
-    // Mengubah bulan (kosong = tidak diubah)
-    const bulanBaru = (await tanya("Bulan baru [" + p.bulan + "]: ")).trim();
+    // 2) Bulan: kosong = dilewati, jika diisi harus nama bulan yang valid
+    let bulanBaru: string = (await tanya("Bulan baru [" + p.bulan + "]: ")).trim();
+    while (bulanBaru !== "" && cariBulan(bulanBaru) === undefined) {
+        console.log("Nama bulan tidak valid! Contoh: Januari, Februari, ... Desember.");
+        bulanBaru = (await tanya("Bulan baru [" + p.bulan + "]: ")).trim();
+    }
     if (bulanBaru !== "") {
-        p.bulan = bulanBaru;
+        p.bulan = cariBulan(bulanBaru) ?? p.bulan;
     }
 
-    // Mengubah paket (kosong = tidak diubah)
-    tampilkanPaket();
-    const paketBaru = (await tanya("Paket baru (1-5) [" + p.paket.nama + "]: ")).trim();
-    if (paketBaru !== "") {
-        const pk = DAFTAR_PAKET.find((x) => x.kode === paketBaru);
-        if (pk === undefined) {
-            console.log("Pilihan paket tidak tersedia, paket tidak diubah.");
-        } else if (p.status === "Lunas") {
-            // Paket tidak boleh diubah jika tagihan sudah lunas
-            console.log("Tagihan sudah lunas, paket tidak dapat diubah.");
-        } else {
+    // 3) Paket: kosong = dilewati, tidak boleh diubah jika tagihan sudah lunas
+    if (p.status === "Lunas") {
+        console.log("Tagihan sudah lunas, paket tidak dapat diubah.");
+    } else {
+        tampilkanPaket();
+        let paketBaru: string = (await tanya("Paket baru (1-5) [" + p.paket.nama + "]: ")).trim();
+        let pk: Paket | undefined = DAFTAR_PAKET.find((x) => x.kode === paketBaru);
+        while (paketBaru !== "" && pk === undefined) {
+            console.log("Pilihan paket tidak tersedia! Pilih 1-5.");
+            paketBaru = (await tanya("Paket baru (1-5) [" + p.paket.nama + "]: ")).trim();
+            pk = DAFTAR_PAKET.find((x) => x.kode === paketBaru);
+        }
+        if (pk !== undefined) {
             p.paket = pk;
         }
     }
 
-    // Mengubah jumlah perangkat (kosong = tidak diubah)
-    const perangkatBaru = (await tanya("Jumlah perangkat baru [" + p.perangkat + "]: ")).trim();
-    if (perangkatBaru !== "") {
-        const angka = Number(perangkatBaru);
-        // Validasi: angka valid, minimal 1, dan tidak melebihi batas paket
-        if (isNaN(angka) || angka < 1 || angka > p.paket.batas) {
-            console.log("Jumlah perangkat tidak valid (maks " + p.paket.batas + "), tidak diubah.");
+    // 4) Jumlah perangkat: harus bilangan bulat 1 sampai batas paket
+    const batas: number = p.paket.batas;
+    const wajibIsi: boolean = p.perangkat > batas; // perangkat lama melebihi batas paket baru
+    if (wajibIsi) {
+        console.log("Perangkat saat ini (" + p.perangkat + ") melebihi batas paket " +
+            p.paket.nama + " (" + batas + "), wajib diisi ulang.");
+    }
+
+    let selesai: boolean = false;
+    while (!selesai) {
+        const masukan: string = (await tanya("Jumlah perangkat baru [" + p.perangkat + "]: ")).trim();
+        if (masukan === "" && !wajibIsi) {
+            selesai = true; // dilewati
+        } else if (masukan === "") {
+            console.log("Kolom ini wajib diisi karena melebihi batas paket!");
         } else {
-            p.perangkat = angka;
+            const angka: number = Number(masukan);
+            if (isNaN(angka) || !Number.isInteger(angka) || angka < 1 || angka > batas) {
+                console.log("Jumlah perangkat harus bilangan bulat 1 sampai " + batas + "!");
+            } else {
+                p.perangkat = angka;
+                selesai = true;
+            }
         }
     }
 
-    // Jika paket baru membuat perangkat melebihi batas, sesuaikan otomatis
-    if (p.perangkat > p.paket.batas) {
-        p.perangkat = p.paket.batas;
-        console.log("Jumlah perangkat disesuaikan menjadi batas paket:", p.paket.batas);
+    // Ringkasan perubahan (nilai lama -> nilai baru)
+    let jumlahUbah: number = 0;
+    console.log("\nRingkasan perubahan:");
+    if (p.nama !== namaLama) {
+        console.log("- Nama      : " + namaLama + " -> " + p.nama);
+        jumlahUbah += 1;
+    }
+    if (p.bulan !== bulanLama) {
+        console.log("- Bulan     : " + bulanLama + " -> " + p.bulan);
+        jumlahUbah += 1;
+    }
+    if (p.paket.kode !== paketLama.kode) {
+        console.log("- Paket     : " + paketLama.nama + " -> " + p.paket.nama);
+        jumlahUbah += 1;
+    }
+    if (p.perangkat !== perangkatLama) {
+        console.log("- Perangkat : " + perangkatLama + " -> " + p.perangkat);
+        jumlahUbah += 1;
     }
 
-    console.log("Data berhasil diperbarui.");
+    if (jumlahUbah === 0) {
+        console.log("Tidak ada data yang diubah.");
+    } else {
+        console.log("Data berhasil diperbarui (" + jumlahUbah + " kolom diubah).");
+    }
 }
 
 // ============================================================
