@@ -485,9 +485,28 @@ async function hapusData(): Promise<void> {
     }
 }
 
+
 // ============================================================
-// BAGIAN 7: FITUR SEARCH
+// BAGIAN 7: FITUR SEARCH 
 // ============================================================
+
+// Pilihan filter status pada pencarian
+type FilterStatus = "Semua" | "Lunas" | "Belum Lunas";
+
+// Kontrak data pencarian: dipakai bersama oleh 7A, 7B, dan 7C
+interface FilterPencarian {
+    kataKunci: string;      // kata kunci (nama/ID/bulan)
+    status: FilterStatus;   // filter 1: status pembayaran
+    kodePaket: string;      // filter 2: kategori paket ("" = semua paket)
+    hargaMin: number;       // filter 3: batas bawah harga paket
+    hargaMax: number;       // filter 3: batas atas harga paket (Infinity = tanpa batas)
+}
+
+// ---------- 7A. INPUT FILTER (Collaborator 1) ----------
+
+// ---------- 7B. LOGIKA PENCARIAN (Collaborator 2) ----------
+
+// ---------- 7C. TAMPILAN HASIL & cariData (Collaborator 3) ----------
 
 async function cariData(): Promise<void> {
     console.log("\n--- CARI PELANGGAN ---");
