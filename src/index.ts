@@ -601,6 +601,46 @@ async function bacaFilter(): Promise<FilterPencarian> {
 }
 
 // ---------- 7B. LOGIKA PENCARIAN (Collaborator 2) ----------
+// ===== BRANCH feature/search-logic (Collaborator 2) =====
+// Tempel di bawah banner '7B. LOGIKA PENCARIAN'. Tidak mengubah bagian lain.
+
+// Menyeragamkan teks: hapus spasi pinggir dan jadikan huruf kecil
+function normalisasi(teks: string): string {
+    return teks.trim().toLowerCase();
+}
+
+// Cocok jika kata kunci ada di nama, ID, atau bulan (tidak sensitif huruf besar/kecil)
+function cocokKataKunci(p: Pelanggan, kataKunci: string): boolean {
+    const kata: string = normalisasi(kataKunci);
+    return normalisasi(p.nama).includes(kata) ||
+        normalisasi(p.id).includes(kata) ||
+        normalisasi(p.bulan).includes(kata);
+}
+
+// Filter status: "Semua" berarti tidak menyaring
+function cocokStatus(p: Pelanggan, status: FilterStatus): boolean {
+    return status === "Semua" || p.status === status;
+}
+
+// Filter kategori paket: "" berarti semua paket
+function cocokPaket(p: Pelanggan, kodePaket: string): boolean {
+    return kodePaket === "" || p.paket.kode === kodePaket;
+}
+
+// Filter rentang harga paket (min <= harga <= max)
+function cocokRentang(p: Pelanggan, hargaMin: number, hargaMax: number): boolean {
+    return p.paket.harga >= hargaMin && p.paket.harga <= hargaMax;
+}
+
+// Mencari pelanggan: seluruh syarat harus terpenuhi (operator logika &&)
+function cariPelanggan(filter: FilterPencarian): Pelanggan[] {
+    return dataPelanggan.filter((p) =>
+        cocokKataKunci(p, filter.kataKunci) &&
+        cocokStatus(p, filter.status) &&
+        cocokPaket(p, filter.kodePaket) &&
+        cocokRentang(p, filter.hargaMin, filter.hargaMax)
+    );
+}
 
 // ---------- 7C. TAMPILAN HASIL & cariData (Collaborator 3) ----------
 
