@@ -643,6 +643,46 @@ function cariPelanggan(filter: FilterPencarian): Pelanggan[] {
 }
 
 // ---------- 7C. TAMPILAN HASIL & cariData (Collaborator 3) ----------
+// Membuat teks ringkasan filter yang sedang dipakai
+function deskripsiFilter(filter: FilterPencarian): string {
+    const paket: Paket | undefined = DAFTAR_PAKET.find((pk) => pk.kode === filter.kodePaket);
+    const namaPaket: string = paket === undefined ? "Semua" : paket.nama;
+    const batasAtas: string = filter.hargaMax === Infinity ? "tanpa batas" : rupiah(filter.hargaMax);
+
+    return "Status: " + filter.status + " | Paket: " + namaPaket +
+        " | Harga: " + rupiah(filter.hargaMin) + " - " + batasAtas;
+}
+
+// Menampilkan hasil pencarian: jumlah hasil, tabel, atau pesan jika nihil
+function tampilkanHasilCari(hasil: Pelanggan[], filter: FilterPencarian): void {
+    console.log("\nKata kunci: \"" + filter.kataKunci + "\"");
+    console.log(deskripsiFilter(filter));
+
+    // Kasus nihil: tidak ada data yang cocok
+    if (hasil.length === 0) {
+        console.log("Data tidak ditemukan. Coba kata kunci lain atau longgarkan filter.");
+        return;
+    }
+
+    console.log("Ditemukan " + hasil.length + " data:");
+    console.log("No".padEnd(3) + "| " + "ID".padEnd(8) + "| " + "Nama".padEnd(15) +
+        "| " + "Bulan".padEnd(10) + "| " + "Paket".padEnd(9) + "| Status");
+    console.log("-".repeat(65));
+
+    // Perulangan for...of untuk menampilkan setiap hasil
+    let nomor: number = 1;
+    for (const p of hasil) {
+        console.log(String(nomor).padEnd(3) + "| " + p.id.padEnd(8) + "| " +
+            p.nama.padEnd(15) + "| " + p.bulan.padEnd(10) + "| " +
+            p.paket.nama.padEnd(9) + "| " + p.status);
+        nomor += 1;
+    }
+    console.log("-".repeat(65));
+
+    // Ringkasan jumlah per status memakai filter
+    const lunas: number = hasil.filter((p) => p.status === "Lunas").length;
+    console.log("Lunas:", lunas, "| Belum lunas:", hasil.length - lunas);
+}
 
 async function cariData(): Promise<void> {
     console.log("\n--- CARI PELANGGAN ---");
@@ -690,6 +730,7 @@ async function cariData(): Promise<void> {
         }
     }
 }
+
 
 // ============================================================
 // BAGIAN 8: FITUR BAYAR TAGIHAN (DENDA DAN TOTAL)
