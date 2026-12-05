@@ -686,49 +686,22 @@ function tampilkanHasilCari(hasil: Pelanggan[], filter: FilterPencarian): void {
 
 async function cariData(): Promise<void> {
     console.log("\n--- CARI PELANGGAN ---");
-    const kataKunci = (await bacaTeks("Kata kunci (nama/ID/bulan): ")).toLowerCase();
 
-    // Memilih filter status
-    console.log("Filter status: 1. Semua  2. Lunas  3. Belum Lunas");
-    const pilihFilter = await tanya("Pilih filter (1-3): ");
-
-    // SWITCH: menentukan filter status berdasarkan pilihan
-    let filterStatus: string = "";
-    switch (pilihFilter) {
-        case "1":
-            filterStatus = "Semua";
-            break;
-        case "2":
-            filterStatus = "Lunas";
-            break;
-        case "3":
-            filterStatus = "Belum Lunas";
-            break;
-        default:
-            filterStatus = "Semua";
-            console.log("Pilihan tidak valid, memakai filter Semua.");
-            break;
+    // Kasus tepi: data masih kosong
+    if (dataPelanggan.length === 0) {
+        console.log("Data pelanggan masih kosong.");
+        return;
     }
 
-    // Mencari data (tidak sensitif huruf besar/kecil) dengan filter
-    const hasil = dataPelanggan.filter((p) => {
-        const cocokKata = p.nama.toLowerCase().includes(kataKunci) ||
-            p.id.toLowerCase().includes(kataKunci) ||
-            p.bulan.toLowerCase().includes(kataKunci);
-        const cocokStatus = filterStatus === "Semua" || p.status === filterStatus;
-        return cocokKata && cocokStatus;
-    });
+    let cariLagi: boolean = true;
 
-    // Menampilkan jumlah hasil atau pesan tidak ditemukan
-    if (hasil.length === 0) {
-        console.log("Data tidak ditemukan.");
-    } else {
-        console.log("Ditemukan " + hasil.length + " data:");
-        // Menampilkan hasil dengan for...of
-        for (const p of hasil) {
-            console.log("- " + p.id + " | " + p.nama + " | " + p.bulan + " | " + p.paket.nama + " | " + p.status);
-        }
-    }
+    // do...while: pencarian dijalankan minimal sekali, lalu boleh diulang
+    do {
+        const filter: FilterPencarian = await bacaFilter();
+        const hasil: Pelanggan[] = cariPelanggan(filter);
+        tampilkanHasilCari(hasil, filter);
+        cariLagi = await bacaYN("\nCari lagi? (Y/N): ");
+    } while (cariLagi);
 }
 
 
