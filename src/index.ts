@@ -503,57 +503,207 @@ interface FilterPencarian {
 }
 
 // ---------- 7A. INPUT FILTER (Collaborator 1) ----------
+// ===== feature/search-input (Collaborator 1) =====
+// Tempel di bawah banner '7A. INPUT FILTER'. Tidak mengubah bagian lain.
+
+// Membaca kata kunci pencarian (tidak boleh kosong)
+async function bacaKataKunci(): Promise<string> {
+    return await bacaTeks("Kata kunci (nama/ID/bulan): ");
+}
+
+// Memilih filter status (SWITCH), Enter = Semua, diulang sampai valid
+async function pilihFilterStatus(): Promise<FilterStatus> {
+    console.log("\nFilter status: 1. Semua  2. Lunas  3. Belum Lunas");
+    let hasil: FilterStatus | undefined = undefined;
+
+    while (hasil === undefined) {
+        const pilih: string = (await tanya("Pilih filter status (1-3, Enter = Semua): ")).trim();
+        switch (pilih) {
+            case "":
+            case "1":
+                hasil = "Semua";
+                break;
+            case "2":
+                hasil = "Lunas";
+                break;
+            case "3":
+                hasil = "Belum Lunas";
+                break;
+            default:
+                console.log("Pilihan tidak valid! Pilih 1-3.");
+                break;
+        }
+    }
+    return hasil;
+}
+
+// Memilih filter kategori paket, Enter = semua paket ("" dikembalikan)
+async function pilihFilterPaket(): Promise<string> {
+    tampilkanPaket();
+    let kode: string = (await tanya("Filter paket (1-5, Enter = semua paket): ")).trim();
+
+    // Ulangi selama diisi tetapi kode paket tidak ada
+    while (kode !== "" && !DAFTAR_PAKET.some((pk) => pk.kode === kode)) {
+        console.log("Pilihan paket tidak tersedia! Pilih 1-5 atau Enter.");
+        kode = (await tanya("Filter paket (1-5, Enter = semua paket): ")).trim();
+    }
+    return kode;
+}
+
+// Membaca angka opsional: Enter = undefined (dilewati), diulang jika tidak valid
+async function bacaAngkaOpsional(pesan: string): Promise<number | undefined> {
+    let masukan: string = (await tanya(pesan)).trim();
+    let angka: number = Number(masukan);
+
+    while (masukan !== "" && (isNaN(angka) || angka < 0)) {
+        console.log("Input harus berupa angka minimal 0 atau kosongkan dengan Enter!");
+        masukan = (await tanya(pesan)).trim();
+        angka = Number(masukan);
+    }
+    return masukan === "" ? undefined : angka;
+}
+
+// Membaca rentang harga paket (min dan max), Enter = tanpa batas
+async function bacaRentangHarga(): Promise<{ min: number; max: number }> {
+    let min: number = 0;
+    let max: number = Infinity;
+    let valid: boolean = false;
+
+    // Ulangi sampai batas atas tidak lebih kecil dari batas bawah
+    do {
+        min = (await bacaAngkaOpsional("Harga paket minimal Rp (Enter = tanpa batas): ")) ?? 0;
+        max = (await bacaAngkaOpsional("Harga paket maksimal Rp (Enter = tanpa batas): ")) ?? Infinity;
+
+        if (max < min) {
+            console.log("Harga maksimal tidak boleh lebih kecil dari harga minimal!");
+        } else {
+            valid = true;
+        }
+    } while (!valid);
+
+    return { min: min, max: max };
+}
+
+// Menggabungkan seluruh input menjadi satu objek filter
+async function bacaFilter(): Promise<FilterPencarian> {
+    const kataKunci: string = await bacaKataKunci();
+    const status: FilterStatus = await pilihFilterStatus();
+    const kodePaket: string = await pilihFilterPaket();
+    const rentang = await bacaRentangHarga();
+
+    return {
+        kataKunci: kataKunci,
+        status: status,
+        kodePaket: kodePaket,
+        hargaMin: rentang.min,
+        hargaMax: rentang.max
+    };
+}
 
 // ---------- 7B. LOGIKA PENCARIAN (Collaborator 2) ----------
+// ===== BRANCH feature/search-logic (Collaborator 2) =====
+// Tempel di bawah banner '7B. LOGIKA PENCARIAN'. Tidak mengubah bagian lain.
+
+// Menyeragamkan teks: hapus spasi pinggir dan jadikan huruf kecil
+function normalisasi(teks: string): string {
+    return teks.trim().toLowerCase();
+}
+
+// Cocok jika kata kunci ada di nama, ID, atau bulan (tidak sensitif huruf besar/kecil)
+function cocokKataKunci(p: Pelanggan, kataKunci: string): boolean {
+    const kata: string = normalisasi(kataKunci);
+    return normalisasi(p.nama).includes(kata) ||
+        normalisasi(p.id).includes(kata) ||
+        normalisasi(p.bulan).includes(kata);
+}
+
+// Filter status: "Semua" berarti tidak menyaring
+function cocokStatus(p: Pelanggan, status: FilterStatus): boolean {
+    return status === "Semua" || p.status === status;
+}
+
+// Filter kategori paket: "" berarti semua paket
+function cocokPaket(p: Pelanggan, kodePaket: string): boolean {
+    return kodePaket === "" || p.paket.kode === kodePaket;
+}
+
+// Filter rentang harga paket (min <= harga <= max)
+function cocokRentang(p: Pelanggan, hargaMin: number, hargaMax: number): boolean {
+    return p.paket.harga >= hargaMin && p.paket.harga <= hargaMax;
+}
+
+// Mencari pelanggan: seluruh syarat harus terpenuhi (operator logika &&)
+function cariPelanggan(filter: FilterPencarian): Pelanggan[] {
+    return dataPelanggan.filter((p) =>
+        cocokKataKunci(p, filter.kataKunci) &&
+        cocokStatus(p, filter.status) &&
+        cocokPaket(p, filter.kodePaket) &&
+        cocokRentang(p, filter.hargaMin, filter.hargaMax)
+    );
+}
 
 // ---------- 7C. TAMPILAN HASIL & cariData (Collaborator 3) ----------
+// Membuat teks ringkasan filter yang sedang dipakai
+function deskripsiFilter(filter: FilterPencarian): string {
+    const paket: Paket | undefined = DAFTAR_PAKET.find((pk) => pk.kode === filter.kodePaket);
+    const namaPaket: string = paket === undefined ? "Semua" : paket.nama;
+    const batasAtas: string = filter.hargaMax === Infinity ? "tanpa batas" : rupiah(filter.hargaMax);
+
+    return "Status: " + filter.status + " | Paket: " + namaPaket +
+        " | Harga: " + rupiah(filter.hargaMin) + " - " + batasAtas;
+}
+
+// Menampilkan hasil pencarian: jumlah hasil, tabel, atau pesan jika nihil
+function tampilkanHasilCari(hasil: Pelanggan[], filter: FilterPencarian): void {
+    console.log("\nKata kunci: \"" + filter.kataKunci + "\"");
+    console.log(deskripsiFilter(filter));
+
+    // Kasus nihil: tidak ada data yang cocok
+    if (hasil.length === 0) {
+        console.log("Data tidak ditemukan. Coba kata kunci lain atau longgarkan filter.");
+        return;
+    }
+
+    console.log("Ditemukan " + hasil.length + " data:");
+    console.log("No".padEnd(3) + "| " + "ID".padEnd(8) + "| " + "Nama".padEnd(15) +
+        "| " + "Bulan".padEnd(10) + "| " + "Paket".padEnd(9) + "| Status");
+    console.log("-".repeat(65));
+
+    // Perulangan for...of untuk menampilkan setiap hasil
+    let nomor: number = 1;
+    for (const p of hasil) {
+        console.log(String(nomor).padEnd(3) + "| " + p.id.padEnd(8) + "| " +
+            p.nama.padEnd(15) + "| " + p.bulan.padEnd(10) + "| " +
+            p.paket.nama.padEnd(9) + "| " + p.status);
+        nomor += 1;
+    }
+    console.log("-".repeat(65));
+
+    // Ringkasan jumlah per status memakai filter
+    const lunas: number = hasil.filter((p) => p.status === "Lunas").length;
+    console.log("Lunas:", lunas, "| Belum lunas:", hasil.length - lunas);
+}
 
 async function cariData(): Promise<void> {
     console.log("\n--- CARI PELANGGAN ---");
-    const kataKunci = (await bacaTeks("Kata kunci (nama/ID/bulan): ")).toLowerCase();
 
-    // Memilih filter status
-    console.log("Filter status: 1. Semua  2. Lunas  3. Belum Lunas");
-    const pilihFilter = await tanya("Pilih filter (1-3): ");
-
-    // SWITCH: menentukan filter status berdasarkan pilihan
-    let filterStatus: string = "";
-    switch (pilihFilter) {
-        case "1":
-            filterStatus = "Semua";
-            break;
-        case "2":
-            filterStatus = "Lunas";
-            break;
-        case "3":
-            filterStatus = "Belum Lunas";
-            break;
-        default:
-            filterStatus = "Semua";
-            console.log("Pilihan tidak valid, memakai filter Semua.");
-            break;
+    // Kasus tepi: data masih kosong
+    if (dataPelanggan.length === 0) {
+        console.log("Data pelanggan masih kosong.");
+        return;
     }
 
-    // Mencari data (tidak sensitif huruf besar/kecil) dengan filter
-    const hasil = dataPelanggan.filter((p) => {
-        const cocokKata = p.nama.toLowerCase().includes(kataKunci) ||
-            p.id.toLowerCase().includes(kataKunci) ||
-            p.bulan.toLowerCase().includes(kataKunci);
-        const cocokStatus = filterStatus === "Semua" || p.status === filterStatus;
-        return cocokKata && cocokStatus;
-    });
+    let cariLagi: boolean = true;
 
-    // Menampilkan jumlah hasil atau pesan tidak ditemukan
-    if (hasil.length === 0) {
-        console.log("Data tidak ditemukan.");
-    } else {
-        console.log("Ditemukan " + hasil.length + " data:");
-        // Menampilkan hasil dengan for...of
-        for (const p of hasil) {
-            console.log("- " + p.id + " | " + p.nama + " | " + p.bulan + " | " + p.paket.nama + " | " + p.status);
-        }
-    }
+    // do...while: pencarian dijalankan minimal sekali, lalu boleh diulang
+    do {
+        const filter: FilterPencarian = await bacaFilter();
+        const hasil: Pelanggan[] = cariPelanggan(filter);
+        tampilkanHasilCari(hasil, filter);
+        cariLagi = await bacaYN("\nCari lagi? (Y/N): ");
+    } while (cariLagi);
 }
+
 
 // ============================================================
 // BAGIAN 8: FITUR BAYAR TAGIHAN (DENDA DAN TOTAL)
